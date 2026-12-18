@@ -16,18 +16,18 @@ import ProductDetails from './pages/ProductDetails';
 import Contact from './pages/Contact';
 import MysteryDrop from './pages/MysteryDrop';
 import Profile from './pages/Profile';
+import MyOrders from './pages/MyOrders';
 import Trending from './pages/Trending';
 import Footer from './components/Footer';
 
 function App() {
   const location = useLocation();
+  const isAdmin = location.pathname.startsWith('/admin');
 
-  // Scroll to top on route change
   React.useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Scroll Progress Logic
   React.useEffect(() => {
     const handleScroll = () => {
       const scrollProgress = document.getElementById('scrollProgress');
@@ -43,10 +43,10 @@ function App() {
 
   return (
     <div className="min-h-screen text-[var(--text)] font-sans antialiased">
-      <div className="grain-overlay"></div>
-      <div className="scroll-progress" id="scrollProgress"></div>
+      {!isAdmin && <div className="grain-overlay"></div>}
+      {!isAdmin && <div className="scroll-progress" id="scrollProgress"></div>}
 
-      <Navbar />
+      {!isAdmin && <Navbar />}
 
       <Routes>
         <Route path="/" element={<Home />} />
@@ -60,14 +60,14 @@ function App() {
         <Route path="/new-arrivals" element={<MysteryDrop />} />
         <Route path="/trending" element={<Trending />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/orders" element={<MyOrders />} />
+        <Route path="/orders/:orderId" element={<MyOrders />} />
       </Routes>
 
-      {/* Global Overlays */}
-      <CartSidebar />
-      <WishlistSidebar />
-      <CheckoutModal />
-
-      <Footer />
+      {!isAdmin && <CartSidebar />}
+      {!isAdmin && <WishlistSidebar />}
+      {!isAdmin && <CheckoutModal />}
+      {!isAdmin && <Footer />}
     </div>
   );
 }

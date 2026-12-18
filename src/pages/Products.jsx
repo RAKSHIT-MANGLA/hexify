@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
@@ -7,17 +7,12 @@ import { CATEGORIES } from '../data';
 const Products = () => {
     const { products } = useStore();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [filter, setFilter] = useState(searchParams.get('category') || 'all');
     const [sortBy, setSortBy] = useState('featured');
 
-    // Sync filter when URL query param changes (e.g. browser back/forward)
-    useEffect(() => {
-        const cat = searchParams.get('category');
-        setFilter(cat || 'all');
-    }, [searchParams]);
+    // Derive filter directly from URL so no useEffect needed
+    const filter = searchParams.get('category') || 'all';
 
     const handleFilterChange = (value) => {
-        setFilter(value);
         if (value === 'all') {
             setSearchParams({});
         } else {

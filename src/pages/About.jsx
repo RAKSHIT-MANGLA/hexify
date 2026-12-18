@@ -4,10 +4,10 @@ const About = () => {
     return (
         <div className="min-h-screen px-6 py-32">
             <div className="max-w-4xl mx-auto">
-                <h2 className="text-5xl md:text-6xl font-black mb-8">ABOUT <span className="text-[var(--accent)]">NEXTRON</span></h2>
+                <h2 className="text-5xl md:text-6xl font-black mb-8">ABOUT <span className="text-[var(--accent)]">HEXIFY</span></h2>
                 <div className="space-y-6 text-lg text-gray-400">
                     <p>We're not just another electronics store. We're curators of innovation, bringing you the most cutting-edge technology.</p>
-                    <p>Founded in 2020, NEXTRON has become the go-to destination for tech enthusiasts who demand more from their devices.</p>
+                    <p>Founded in 2020, HEXIFY has become the go-to destination for tech enthusiasts who demand more from their devices.</p>
                     <p>Our mission is simple: democratize access to premium technology and make the future available today.</p>
                 </div>
 

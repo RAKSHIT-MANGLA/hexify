@@ -1,104 +1,350 @@
-import React, { useState } from 'react';
-import { useStore } from '../context/StoreContext';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useStore } from '../context/StoreContext';
+import { supabase } from '../lib/supabase';
+import {
+    ShoppingCart,
+    DollarSign,
+    Users,
+    Package,
+    AlertTriangle,
+    RefreshCw,
+} from 'lucide-react';
+
+// Admin Components
+import Sidebar from '../components/admin/Sidebar';
+import Topbar from '../components/admin/Topbar';
+import DashboardHeader from '../components/admin/DashboardHeader';
+import StatCard from '../components/admin/StatCard';
+import SalesOverview from '../components/admin/SalesOverview';
+import OrderStatusChart from '../components/admin/OrderStatusChart';
+import RecentOrders from '../components/admin/RecentOrders';
+import TopSellingProducts from '../components/admin/TopSellingProducts';
+
+// Sub Views
+import OrdersView from '../components/admin/views/OrdersView';
+import ProductsView from '../components/admin/views/ProductsView';
+import CustomersView from '../components/admin/views/CustomersView';
+import CategoriesView from '../components/admin/views/CategoriesView';
+import AnalyticsView from '../components/admin/views/AnalyticsView';
+import InventoryView from '../components/admin/views/InventoryView';
+import DiscountsView from '../components/admin/views/DiscountsView';
+import ReviewsView from '../components/admin/views/ReviewsView';
+import SettingsView from '../components/admin/views/SettingsView';
+
+const getRangeBounds = (timeRange) => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    switch (timeRange) {
+        case 'Today': {
+            const prevStart = new Date(startOfToday);
+            prevStart.setDate(prevStart.getDate() - 1);
+            return { currentStart: startOfToday, prevStart, prevEnd: startOfToday };
+        }
+        case 'This Week': {
+            const currentStart = new Date(startOfToday);
+            currentStart.setDate(currentStart.getDate() - currentStart.getDay());
+            const prevStart = new Date(currentStart);
+            prevStart.setDate(prevStart.getDate() - 7);
+            return { currentStart, prevStart, prevEnd: currentStart };
+        }
+        case 'This Month': {
+            const currentStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            return { currentStart, prevStart, prevEnd: currentStart };
+        }
+        case 'This Year': {
+            const currentStart = new Date(now.getFullYear(), 0, 1);
+            const prevStart = new Date(now.getFullYear() - 1, 0, 1);
+            return { currentStart, prevStart, prevEnd: currentStart };
+        }
+        default:
+            return { currentStart: null, prevStart: null, prevEnd: null };
+    }
+};
+
+const formatGrowth = (current, previous, currentStart) => {
+    if (!currentStart) return current > 0 ? '+100%' : '+0%';
+    if (previous === 0) return current > 0 ? '+100%' : '+0%';
+    const pct = Math.round(((current - previous) / previous) * 100);
+    return `${pct >= 0 ? '+' : ''}${pct}%`;
+};
+
+const buildSparkline = (items, valueSelector) => {
+    if (!items || items.length === 0) return [0, 0, 0, 0, 0, 0];
+    const sorted = [...items].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    let running = 0;
+    const points = sorted.map((item) => {
+        running += valueSelector(item);
+        return running;
+    });
+    if (points.length === 1) return [0, points[0], points[0], points[0]];
+    return points.slice(-10);
+};
 
 const AdminPanel = () => {
-    const { products, setProducts, orders, user, isAdminMode } = useStore();
-    const [activeTab, setActiveTab] = useState('products');
+    const { user, logout } = useStore();
     const navigate = useNavigate();
 
-    // Redirect if not admin
-    if (!user || user.role !== 'admin') {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="text-center">
-                    <h2 className="text-2xl font-bold mb-4">Access Denied</h2>
-                    <button onClick={() => navigate('/login')} className="btn-primary px-6 py-2 rounded-full">Login as Admin</button>
-                </div>
-            </div>
+    const [activeTab, setActiveTab] = useState('dashboard');
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [timeRange, setTimeRange] = useState('All Time');
+
+    const [orders, setOrders] = useState([]);
+    const [profiles, setProfiles] = useState([]);
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [dbError, setDbError] = useState('');
+
+    // Protect route
+    useEffect(() => {
+        if (!user || user.role !== 'admin') {
+            navigate('/login');
+        }
+    }, [user, navigate]);
+
+    const fetchDashboardData = useCallback(async () => {
+        if (!user || user.role !== 'admin') return;
+        setDbError('');
+
+        const [ordersRes, profilesRes, productsRes] = await Promise.all([
+            supabase.from('orders').select('*').order('created_at', { ascending: false }),
+            supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+            supabase.from('products').select('*').order('created_at', { ascending: false }),
+        ]);
+
+        const errors = [ordersRes.error, profilesRes.error, productsRes.error].filter(Boolean);
+        if (errors.length > 0) {
+            setDbError(errors.map(e => e.message).join(' | '));
+        }
+
+        if (ordersRes.data) setOrders(ordersRes.data);
+        if (profilesRes.data) setProfiles(profilesRes.data);
+        if (productsRes.data) setProducts(productsRes.data);
+        setLoading(false);
+    }, [user]);
+
+    useEffect(() => {
+        if (!user || user.role !== 'admin') return;
+        fetchDashboardData();
+
+        const channel = supabase
+            .channel('admin-dashboard-realtime')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchDashboardData)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, fetchDashboardData)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, fetchDashboardData)
+            .subscribe();
+
+        return () => supabase.removeChannel(channel);
+    }, [user, fetchDashboardData]);
+
+    // Derive combined customer list (registered profiles + unique guest order buyers)
+    const allCustomers = useMemo(() => {
+        const registeredEmails = new Set(
+            profiles.map(p => (p.email || '').trim().toLowerCase()).filter(Boolean)
         );
+        const guestMap = new Map();
+
+        orders.forEach((o) => {
+            if (o.user_id) return;
+            const email = (o.customer_email || '').trim().toLowerCase();
+            if (!email || registeredEmails.has(email)) return;
+            const existing = guestMap.get(email);
+            if (!existing || new Date(o.created_at) < new Date(existing.created_at)) {
+                guestMap.set(email, {
+                    id: `guest-${email}`,
+                    name: o.customer_name || email.split('@')[0],
+                    email,
+                    role: 'guest',
+                    status: 'Guest',
+                    created_at: o.created_at,
+                });
+            }
+        });
+
+        return [...profiles, ...Array.from(guestMap.values())];
+    }, [profiles, orders]);
+
+    const stats = useMemo(() => {
+        const { currentStart, prevStart, prevEnd } = getRangeBounds(timeRange);
+
+        const inCurrent = (row) => !currentStart || new Date(row.created_at) >= currentStart;
+        const inPrev = (row) => prevStart && prevEnd && new Date(row.created_at) >= prevStart && new Date(row.created_at) < prevEnd;
+
+        const curOrders = orders.filter(inCurrent);
+        const prevOrders = orders.filter(inPrev);
+
+        const curActiveOrders = curOrders.filter(o => o.status !== 'Cancelled');
+        const prevActiveOrders = prevOrders.filter(o => o.status !== 'Cancelled');
+
+        const curRevenue = curActiveOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+        const prevRevenue = prevActiveOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+
+        const curCustomers = allCustomers.filter(inCurrent);
+        const prevCustomers = allCustomers.filter(inPrev);
+
+        const curProducts = products.filter(inCurrent);
+        const prevProducts = products.filter(inPrev);
+
+        return {
+            orders: loading ? '—' : curOrders.length.toLocaleString(),
+            revenue: loading ? '—' : `$${curRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+            customers: loading ? '—' : curCustomers.length.toLocaleString(),
+            products: loading ? '—' : curProducts.length.toLocaleString(),
+            ordersGrowth: formatGrowth(curOrders.length, prevOrders.length, currentStart),
+            revenueGrowth: formatGrowth(curRevenue, prevRevenue, currentStart),
+            customersGrowth: formatGrowth(curCustomers.length, prevCustomers.length, currentStart),
+            productsGrowth: formatGrowth(curProducts.length, prevProducts.length, currentStart),
+            ordersSpark: buildSparkline(curOrders, () => 1),
+            revenueSpark: buildSparkline(curActiveOrders, (o) => Number(o.total || 0)),
+            customersSpark: buildSparkline(curCustomers, () => 1),
+            productsSpark: buildSparkline(curProducts, () => 1),
+        };
+    }, [orders, allCustomers, products, timeRange, loading]);
+
+    if (!user || user.role !== 'admin') {
+        return null;
     }
 
-    return (
-        <div className="min-h-screen px-6 py-32">
-            <div className="max-w-7xl mx-auto">
-                <h2 className="text-5xl font-black mb-12">ADMIN <span className="text-[var(--accent)]">PORTAL</span></h2>
-                <div className="flex gap-4 mb-8 border-b border-[var(--border)]">
-                    <button onClick={() => setActiveTab('products')} className={`px-6 py-3 font-mono text-sm ${activeTab === 'products' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'text-gray-500'}`}>PRODUCTS</button>
-                    <button onClick={() => setActiveTab('orders')} className={`px-6 py-3 font-mono text-sm ${activeTab === 'orders' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'text-gray-500'}`}>ORDERS ({orders.length})</button>
-                </div>
+    const handleLogout = async () => {
+        await logout();
+        navigate('/login');
+    };
 
-                <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 min-h-[400px]">
-                    {activeTab === 'products' ? (
-                        <div>
-                            <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-xl font-bold">Product Management</h3>
-                                <button className="btn-primary px-4 py-2 rounded-lg text-xs font-mono">ADD NEW PRODUCT</button>
+    const handleViewStore = () => {
+        navigate('/');
+    };
+
+    return (
+        <div className="min-h-screen bg-[#0A0A0A] text-slate-100 font-['Archivo',sans-serif] antialiased flex flex-col selection:bg-[#00FFD1] selection:text-black">
+            {/* Left Fixed Sidebar */}
+            <Sidebar
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+                mobileOpen={mobileOpen}
+                onCloseMobile={() => setMobileOpen(false)}
+                onLogout={handleLogout}
+            />
+
+            {/* Top Fixed Header */}
+            <Topbar
+                onOpenMobile={() => setMobileOpen(true)}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                onLogout={handleLogout}
+                onViewStore={handleViewStore}
+                onSelectTab={setActiveTab}
+                orders={orders}
+                products={products}
+            />
+
+            {/* Main Content Area */}
+            <main className="flex-1 lg:ml-[250px] pt-[76px] transition-all duration-300">
+                <div className="p-4 sm:p-6 lg:p-7 max-w-[1600px] mx-auto space-y-6">
+                    {dbError && (
+                        <div className="bg-[#FF3366]/10 border border-[#FF3366]/30 text-[#FF3366] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs font-mono">
+                            <div className="flex items-center gap-2">
+                                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                                <span>Database error: {dbError}</span>
                             </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left">
-                                    <thead className="text-gray-500 font-mono text-xs border-b border-[var(--border)]">
-                                        <tr>
-                                            <th className="py-3">PRODUCT</th>
-                                            <th className="py-3">CATEGORY</th>
-                                            <th className="py-3">PRICE</th>
-                                            <th className="py-3">STOCK</th>
-                                            <th className="py-3">ACTIONS</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[var(--border)]">
-                                        {products.map(product => (
-                                            <tr key={product.id} className="hover:bg-[var(--surface)] transition-colors">
-                                                <td className="py-4 flex items-center gap-4">
-                                                    <img src={product.image} alt="" className="w-10 h-10 rounded object-cover" />
-                                                    {product.name}
-                                                </td>
-                                                <td className="py-4 text-gray-400 capitalize">{product.category}</td>
-                                                <td className="py-4 font-mono text-[var(--accent)]">${product.price}</td>
-                                                <td className="py-4">{product.stock}</td>
-                                                <td className="py-4">
-                                                    <button className="text-xs text-gray-400 hover:text-white mr-2">EDIT</button>
-                                                    <button className="text-xs text-red-500 hover:text-red-400">DELETE</button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    ) : (
-                        <div>
-                            <h3 className="text-xl font-bold mb-6">Order History</h3>
-                            {orders.length === 0 ? (
-                                <p className="text-gray-500 font-mono">No orders found.</p>
-                            ) : (
-                                <div className="space-y-4">
-                                    {orders.map(order => (
-                                        <div key={order.id} className="border border-[var(--border)] rounded-lg p-4 hover:border-[var(--accent)] transition-colors">
-                                            <div className="flex justify-between items-start mb-4">
-                                                <div>
-                                                    <div className="font-mono text-xs text-[var(--accent)]">#{order.id}</div>
-                                                    <div className="text-sm text-gray-500">{new Date(order.date).toLocaleDateString()}</div>
-                                                </div>
-                                                <div className="px-3 py-1 bg-[var(--accent)]/10 text-[var(--accent)] rounded-full text-xs font-bold">
-                                                    {order.status}
-                                                </div>
-                                            </div>
-                                            <div className="text-sm mb-2">
-                                                <span className="text-gray-400">Customer:</span> {order.customerInfo.fullName}
-                                            </div>
-                                            <div className="text-sm mb-4">
-                                                <span className="text-gray-400">Items:</span> {order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}
-                                            </div>
-                                            <div className="font-bold text-lg text-right">${order.total.toFixed(2)}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                            <button
+                                onClick={fetchDashboardData}
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#FF3366]/20 hover:bg-[#FF3366]/30 transition-colors"
+                            >
+                                <RefreshCw className="w-3 h-3" />
+                                <span>RETRY</span>
+                            </button>
                         </div>
                     )}
+
+                    {activeTab === 'dashboard' && (
+                        <>
+                            {/* Heading & Segmented Time Filter */}
+                            <DashboardHeader
+                                timeRange={timeRange}
+                                onTimeRangeChange={setTimeRange}
+                                userName={user?.name}
+                            />
+
+                            {/* Four KPI Summary Cards */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                                <StatCard
+                                    icon={ShoppingCart}
+                                    title="Total Orders"
+                                    value={stats.orders}
+                                    growth={stats.ordersGrowth}
+                                    sparklineData={stats.ordersSpark}
+                                    colorTheme="accent"
+                                />
+                                <StatCard
+                                    icon={DollarSign}
+                                    title="Total Revenue"
+                                    value={stats.revenue}
+                                    growth={stats.revenueGrowth}
+                                    sparklineData={stats.revenueSpark}
+                                    colorTheme="green"
+                                />
+                                <StatCard
+                                    icon={Users}
+                                    title="Total Customers"
+                                    value={stats.customers}
+                                    growth={stats.customersGrowth}
+                                    sparklineData={stats.customersSpark}
+                                    colorTheme="blue"
+                                />
+                                <StatCard
+                                    icon={Package}
+                                    title="Total Products"
+                                    value={stats.products}
+                                    growth={stats.productsGrowth}
+                                    sparklineData={stats.productsSpark}
+                                    colorTheme="pink"
+                                />
+                            </div>
+
+                            {/* Row 1: Sales Overview & Order Status */}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                                <div className="lg:col-span-8">
+                                    <SalesOverview orders={orders} />
+                                </div>
+                                <div className="lg:col-span-4">
+                                    <OrderStatusChart orders={orders} totalOrders={stats.orders} />
+                                </div>
+                            </div>
+
+                            {/* Row 2: Recent Orders & Top Selling Products */}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                                <div className="lg:col-span-8">
+                                    <RecentOrders
+                                        onViewAll={() => setActiveTab('orders')}
+                                        filterText={searchQuery}
+                                    />
+                                </div>
+                                <div className="lg:col-span-4">
+                                    <TopSellingProducts
+                                        orders={orders}
+                                        products={products}
+                                        onViewAll={() => setActiveTab('products')}
+                                        filterText={searchQuery}
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Sub Views for Sidebar Navigation */}
+                    {activeTab === 'orders' && <OrdersView externalSearch={searchQuery} onDataChange={fetchDashboardData} />}
+                    {activeTab === 'products' && <ProductsView externalSearch={searchQuery} onDataChange={fetchDashboardData} />}
+                    {activeTab === 'customers' && <CustomersView externalSearch={searchQuery} onDataChange={fetchDashboardData} />}
+                    {activeTab === 'categories' && <CategoriesView />}
+                    {activeTab === 'analytics' && <AnalyticsView orders={orders} profiles={profiles} products={products} />}
+                    {activeTab === 'inventory' && <InventoryView onDataChange={fetchDashboardData} />}
+                    {activeTab === 'discounts' && <DiscountsView />}
+                    {activeTab === 'reviews' && <ReviewsView />}
+                    {activeTab === 'settings' && <SettingsView />}
                 </div>
-            </div>
+            </main>
         </div>
     );
 };

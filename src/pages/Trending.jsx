@@ -1,22 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import ProductCard from '../components/ProductCard';
+import { useStore } from '../context/StoreContext';
 
 const Trending = () => {
-    const [trendingProducts, setTrendingProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        fetch('/api/products/trending')
-            .then(res => res.json())
-            .then(data => {
-                setTrendingProducts(data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error('Error fetching trending products:', err);
-                setLoading(false);
-            });
-    }, []);
+    const { products } = useStore();
+    const trendingProducts = products.filter(p => p.trending || p.featured);
 
     return (
         <div className="pt-24 min-h-screen px-6">
@@ -33,23 +21,17 @@ const Trending = () => {
                     </div>
                 </div>
 
-                {loading ? (
-                    <div className="flex justify-center items-center py-20">
-                        <div className="w-10 h-10 border-4 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin"></div>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                        {trendingProducts.length > 0 ? (
-                            trendingProducts.map(product => (
-                                <ProductCard key={product.id} product={product} />
-                            ))
-                        ) : (
-                            <p className="col-span-full text-center text-gray-500 font-mono py-20">
-                                No trending products found.
-                            </p>
-                        )}
-                    </div>
-                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {trendingProducts.length > 0 ? (
+                        trendingProducts.map(product => (
+                            <ProductCard key={product.id} product={product} />
+                        ))
+                    ) : (
+                        <p className="col-span-full text-center text-gray-500 font-mono py-20">
+                            No trending products found.
+                        </p>
+                    )}
+                </div>
             </div>
         </div>
     );

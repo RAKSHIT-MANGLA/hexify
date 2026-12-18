@@ -8,12 +8,14 @@ const Signup = () => {
     const { signup } = useStore();
     const navigate = useNavigate();
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
 
     const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setNotice('');
 
         if (formData.password !== formData.confirmPassword) {
             setError('Passwords do not match.');
@@ -31,7 +33,11 @@ const Signup = () => {
 
         const result = await signup(formData.email, formData.password, formData.name);
         if (result.success) {
-            navigate('/');
+            if (result.needsEmailConfirmation) {
+                setNotice('Account created! Please check your email inbox to confirm your account before logging in.');
+            } else {
+                navigate('/');
+            }
         } else if (result.error === 'EMAIL_EXISTS') {
             setError('An account with this email already exists. Please log in instead.');
         } else {
@@ -50,6 +56,7 @@ const Signup = () => {
                 <p className="text-gray-400 text-center mb-8 font-mono text-sm">Join the future of tech</p>
 
                 {error && <div className="bg-red-500/10 border border-red-500 text-red-500 px-4 py-2 rounded-lg mb-6 text-sm text-center">{error}</div>}
+                {notice && <div className="bg-emerald-500/10 border border-emerald-500 text-emerald-400 px-4 py-2 rounded-lg mb-6 text-sm text-center">{notice}</div>}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
@@ -72,7 +79,7 @@ const Signup = () => {
                             value={formData.email}
                             onChange={handleChange}
                             className="w-full bg-[var(--primary)] border border-[var(--border)] rounded-lg px-4 py-3 outline-none focus:border-[var(--accent)] transition-colors"
-                            placeholder="user@nextron.com"
+                            placeholder="user@hexify.com"
                             required
                         />
                     </div>

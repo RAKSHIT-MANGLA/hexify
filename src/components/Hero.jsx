@@ -3,7 +3,7 @@ import { useStore } from '../context/StoreContext';
 import gsap from 'gsap';
 
 const Hero = () => {
-    const { navigateToCategory } = useStore();
+    useStore();
 
     useEffect(() => {
         let ctx = gsap.context(() => {

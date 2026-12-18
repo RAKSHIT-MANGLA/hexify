@@ -14,7 +14,8 @@ const authMiddleware = (req, res, next) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET || 'nextron_super_secret_jwt_key_change_in_production');
         req.user = decoded.user;
         next();
-    } catch (err) {
+    // eslint-disable-next-line no-unused-vars
+    } catch (_err) {
         res.status(401).json({ msg: 'Token is not valid' });
     }
 };

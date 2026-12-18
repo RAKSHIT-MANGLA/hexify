@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 
 const Navbar = () => {
     const {
         cartCount, wishlist, setIsCartOpen, setIsWishlistOpen,
-        user, logout, isAdminMode, setIsAdminMode, theme, toggleTheme
+        user, logout, theme, toggleTheme
     } = useStore();
     const [scrolled, setScrolled] = useState(false);
-    const navigate = useNavigate();
 
     useEffect(() => {
         const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -20,21 +19,25 @@ const Navbar = () => {
         <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'navbar-blur' : ''}`}>
             <div className="max-w-7xl mx-auto px-6 py-4">
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-12">
+                    <div className="flex items-center space-x-10">
                         <Link to="/" className="text-2xl font-black tracking-tighter cursor-pointer glitch">
-                            NEXTRON<span className="text-[var(--accent)]">.</span>
+                            HEXIFY<span className="text-[var(--accent)]">.</span>
                         </Link>
-                        <div className="hidden md:flex space-x-8 font-mono text-sm">
+                        <div className="hidden md:flex space-x-7 font-mono text-sm">
                             <NavLink to="/" end className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>HOME</NavLink>
                             <NavLink to="/products" className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>ALL PRODUCTS</NavLink>
                             <NavLink to="/trending" className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>TRENDING</NavLink>
                             <NavLink to="/new-arrivals" className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>NEW ARRIVALS</NavLink>
                             <NavLink to="/about" className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>ABOUT</NavLink>
+                            {user && (
+                                <NavLink to="/orders" className={({ isActive }) => `hover:text-[var(--accent)] transition-colors ${isActive ? 'text-[var(--accent)]' : ''}`}>MY ORDERS</NavLink>
+                            )}
                         </div>
                     </div>
-                    <div className="flex items-center space-x-6">
+                    <div className="flex items-center space-x-4 sm:space-x-6">
                         {user ? (
-                            <div className="flex items-center space-x-4">
+                            <div className="flex items-center space-x-3 sm:space-x-4">
+                                <Link to="/orders" className="md:hidden text-xs font-mono text-[var(--accent)] hover:underline">ORDERS</Link>
                                 <Link to="/profile" className="text-sm font-mono text-gray-400 hover:text-[var(--accent)] transition-colors">Hi, {user.name.split(' ')[0]}</Link>
                                 <button onClick={logout} className="text-xs font-mono border border-[var(--border)] px-3 py-1 hover:border-[var(--accent)] rounded transition-colors">
                                     LOGOUT
@@ -52,20 +55,17 @@ const Navbar = () => {
                             </div>
                         )}
 
-                        {/* Theme Toggle */}
                         <button
                             onClick={toggleTheme}
                             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                             className="hover:text-[var(--accent)] transition-colors"
                         >
                             {theme === 'dark' ? (
-                                // Sun icon
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <circle cx="12" cy="12" r="5" strokeWidth={2} strokeLinecap="round" />
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
                                 </svg>
                             ) : (
-                                // Moon icon
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
                                 </svg>

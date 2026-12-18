@@ -24,6 +24,11 @@ export function validateEmailDomain(email) {
 
     const domain = lower.slice(atIdx + 1);
 
+    // Allow internal admin test accounts even though they are not public email providers.
+    if (lower === 'admin@hexify.com' || lower === 'admin@nextron.com') {
+        return { valid: true, error: null };
+    }
+
     if (!ALLOWED_DOMAINS.has(domain)) {
         return {
             valid: false,

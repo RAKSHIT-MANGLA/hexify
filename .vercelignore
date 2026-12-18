@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+**/.DS_Store
+node_modules
+dist
+server
+supabase
+*.sql
+original_index.html
+lint_errors*.txt

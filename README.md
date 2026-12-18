@@ -1,7 +1,7 @@
 
-# Nextron - Full Stack MERN E-Commerce Platform
+# Hexify - Full Stack MERN E-Commerce Platform
 
-Nextron is a modern full-stack e-commerce web application developed using the MERN stack (MongoDB, Express.js, React.js, Node.js). The platform provides secure authentication, product management, shopping cart functionality, wishlist management, and order handling with a responsive and user-friendly interface.
+Hexify is a modern full-stack e-commerce web application developed using the MERN stack (MongoDB, Express.js, React.js, Node.js). The platform provides secure authentication, product management, shopping cart functionality, wishlist management, and order handling with a responsive and user-friendly interface.
 
 ---
 
@@ -90,6 +90,8 @@ http://localhost:5173
 
 ## Backend Setup
 
+Run the backend in a separate terminal while the frontend is running:
+
 ```bash id="r5"
 cd server
 npm install
@@ -99,7 +101,7 @@ node index.js
 Backend will run on:
 
 ```txt id="r6"
-http://localhost:5000
+http://localhost:5001
 ```
 
 ---
@@ -111,7 +113,7 @@ Create a `.env` file inside the server folder and add:
 ```env id="r7"
 MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
-PORT=5000
+PORT=5001
 ```
 
 ---

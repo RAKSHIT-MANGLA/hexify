@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema({
         default: 'user',
         enum: ['user', 'admin']
     },
+    blocked: {
+        type: Boolean,
+        default: false
+    },
     cart: {
         type: Array,
         default: []

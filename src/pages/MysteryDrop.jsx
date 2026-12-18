@@ -3,10 +3,14 @@ import gsap from 'gsap';
 
 const MysteryDrop = () => {
     const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + 3); // 3 days from now
+    const targetDateRef = React.useRef((() => {
+        const d = new Date();
+        d.setDate(d.getDate() + 3);
+        return d;
+    })());
 
     useEffect(() => {
+        const targetDate = targetDateRef.current;
         const timer = setInterval(() => {
             const now = new Date();
             const difference = targetDate - now;
@@ -24,7 +28,7 @@ const MysteryDrop = () => {
         }, 1000);
 
         return () => clearInterval(timer);
-    }, []);
+    }, [targetDateRef]);
 
     useEffect(() => {
         let ctx = gsap.context(() => {

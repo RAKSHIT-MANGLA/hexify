@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import { validateEmailDomain } from '../../utils/emailValidator';
 
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const { login } = useStore();
+    const { login, setIsCheckoutOpen } = useStore();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const [error, setError] = useState('');
-
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -21,11 +21,26 @@ const Login = () => {
         }
         const result = await login(email, password);
         if (result.success) {
-            navigate('/');
+            const redirectTo = searchParams.get('redirect');
+            const openCheckout = searchParams.get('checkout') === '1';
+            if (result.user?.role === 'admin') {
+                navigate('/admin');
+                return;
+            }
+            if (redirectTo && redirectTo.startsWith('/')) {
+                navigate(redirectTo);
+            } else {
+                navigate('/');
+            }
+            if (openCheckout) {
+                setIsCheckoutOpen(true);
+            }
         } else if (result.error === 'USER_NOT_FOUND') {
             setError('No account found with this email. Please sign up first.');
         } else if (result.error === 'WRONG_PASSWORD') {
             setError('Incorrect password. Please try again.');
+        } else if (result.error === 'ACCOUNT_BLOCKED') {
+            setError('Your account has been suspended by an administrator.');
         } else {
             setError(result.error || 'Login failed. Please try again.');
         }
@@ -73,7 +88,7 @@ const Login = () => {
                     Don't have an account? <Link to="/signup" className="text-[var(--accent)] hover:underline">Sign Up</Link>
                 </div>
                 <div className="mt-4 text-center text-xs text-gray-600 font-mono">
-                    Try: admin@nextron.com / admin
+                    Admin: admin@hexify.com / admin123
                 </div>
             </div>
         </div>

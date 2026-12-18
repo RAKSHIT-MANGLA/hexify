@@ -1,16 +1,20 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
+import { formatInr, formatUsd } from '../lib/currency';
 
 const Profile = () => {
     const { user, logout, orders, wishlist, cart } = useStore();
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('overview');
 
-    if (!user) {
-        navigate('/login');
-        return null;
-    }
+    useEffect(() => {
+        if (!user) {
+            navigate('/login');
+        }
+    }, [user, navigate]);
+
+    if (!user) return null;
 
     const initials = user.name
         .split(' ')
@@ -19,8 +23,8 @@ const Profile = () => {
         .toUpperCase()
         .slice(0, 2);
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        await logout();
         navigate('/');
     };
 
@@ -36,21 +40,18 @@ const Profile = () => {
 
                 {/* Header Card */}
                 <div className="relative rounded-3xl overflow-hidden mb-8 border border-[var(--border)] bg-[var(--surface)]">
-                    {/* Glow background */}
                     <div className="absolute inset-0 opacity-20 pointer-events-none">
                         <div className="absolute top-0 left-1/3 w-96 h-40 bg-[var(--accent)] rounded-full blur-[80px]" />
                         <div className="absolute bottom-0 right-1/4 w-72 h-32 bg-[var(--accent-2)] rounded-full blur-[80px]" />
                     </div>
 
                     <div className="relative p-8 md:p-12 flex flex-col md:flex-row items-center md:items-start gap-8">
-                        {/* Avatar */}
                         <div className="flex-shrink-0">
                             <div className="w-28 h-28 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-4xl font-black text-white shadow-lg shadow-[var(--accent)]/30">
                                 {initials}
                             </div>
                         </div>
 
-                        {/* Info */}
                         <div className="flex-1 text-center md:text-left">
                             <p className="font-mono text-xs text-gray-500 mb-1 uppercase tracking-widest">
                                 {user.role === 'admin' ? '⚡ Admin Account' : '✦ Member'}
@@ -76,7 +77,6 @@ const Profile = () => {
                             </div>
                         </div>
 
-                        {/* Logout */}
                         <button
                             onClick={handleLogout}
                             className="flex-shrink-0 border border-red-500/40 text-red-400 hover:bg-red-500/10 font-mono text-xs px-5 py-2 rounded-full transition-all duration-200"
@@ -103,10 +103,8 @@ const Profile = () => {
                     ))}
                 </div>
 
-                {/* Tab Content */}
                 {activeTab === 'overview' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Account Details */}
                         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-8">
                             <h2 className="font-mono text-xs text-gray-500 mb-6 tracking-widest">ACCOUNT DETAILS</h2>
                             <div className="space-y-5">
@@ -129,7 +127,6 @@ const Profile = () => {
                             </div>
                         </div>
 
-                        {/* Quick Actions */}
                         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-8">
                             <h2 className="font-mono text-xs text-gray-500 mb-6 tracking-widest">QUICK ACTIONS</h2>
                             <div className="space-y-3">
@@ -143,10 +140,10 @@ const Profile = () => {
                                     </svg>
                                 </button>
                                 <button
-                                    onClick={() => setActiveTab('orders')}
+                                    onClick={() => navigate('/orders')}
                                     className="w-full flex items-center justify-between px-5 py-4 rounded-2xl border border-[var(--border)] hover:border-[var(--accent)] transition-all duration-200 group"
                                 >
-                                    <span className="font-mono text-sm">VIEW ORDERS</span>
+                                    <span className="font-mono text-sm">MY ORDERS PAGE</span>
                                     <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                     </svg>
@@ -178,7 +175,12 @@ const Profile = () => {
 
                 {activeTab === 'orders' && (
                     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-8">
-                        <h2 className="font-mono text-xs text-gray-500 mb-6 tracking-widest">ORDER HISTORY</h2>
+                        <div className="flex items-center justify-between mb-6">
+                            <h2 className="font-mono text-xs text-gray-500 tracking-widest">ORDER HISTORY</h2>
+                            <Link to="/orders" className="text-xs font-mono text-[var(--accent)] hover:underline">
+                                OPEN FULL MY ORDERS PAGE →
+                            </Link>
+                        </div>
                         {orders.length === 0 ? (
                             <div className="text-center py-16">
                                 <div className="text-6xl mb-4">📦</div>
@@ -197,30 +199,47 @@ const Profile = () => {
                                         <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
                                             <div>
                                                 <p className="font-mono text-xs text-gray-500 mb-1">ORDER ID</p>
-                                                <p className="font-bold text-sm">#{order.id}</p>
+                                                <Link to={`/orders/${order.dbId}`} className="font-bold text-sm text-[var(--accent)] hover:underline">
+                                                    #{order.id}
+                                                </Link>
                                             </div>
                                             <div>
                                                 <p className="font-mono text-xs text-gray-500 mb-1">DATE</p>
-                                                <p className="font-bold text-sm">{new Date(order.date).toLocaleDateString()}</p>
+                                                <p className="font-bold text-sm">{new Date(order.date).toLocaleDateString('en-IN')}</p>
                                             </div>
                                             <div>
-                                                <p className="font-mono text-xs text-gray-500 mb-1">TOTAL</p>
-                                                <p className="font-bold text-sm text-[var(--accent)]">${order.total.toFixed(2)}</p>
+                                                <p className="font-mono text-xs text-gray-500 mb-1">TOTAL PAID</p>
+                                                <p className="font-bold text-sm text-[var(--accent)]">
+                                                    {formatInr(order.amountInr)} ({formatUsd(order.total)})
+                                                </p>
+                                                {order.discountCode && (
+                                                    <p className="font-mono text-[11px] text-emerald-400 mt-0.5">
+                                                        Code {order.discountCode} (-{formatUsd(order.discountAmount)})
+                                                    </p>
+                                                )}
                                             </div>
-                                            <div>
-                                                <span className="bg-green-500/10 border border-green-500/30 text-green-400 font-mono text-xs px-3 py-1 rounded-full">
+                                            <div className="flex items-center gap-2">
+                                                <span className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs px-3 py-1 rounded-full uppercase">
+                                                    {order.paymentStatus}
+                                                </span>
+                                                <span className="bg-blue-500/10 border border-blue-500/30 text-blue-400 font-mono text-xs px-3 py-1 rounded-full">
                                                     {order.status}
                                                 </span>
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            {order.items.map(item => (
-                                                <div key={item.id} className="flex items-center justify-between text-sm text-gray-400">
+                                            {(order.items || []).map((item, idx) => (
+                                                <div key={item.id ?? idx} className="flex items-center justify-between text-sm text-gray-400">
                                                     <span>{item.name} × {item.quantity}</span>
-                                                    <span>${(item.price * item.quantity).toFixed(2)}</span>
+                                                    <span>{formatUsd(Number(item.price || 0) * Number(item.quantity || 1))}</span>
                                                 </div>
                                             ))}
                                         </div>
+                                        {order.razorpayPaymentId && (
+                                            <p className="mt-3 pt-3 border-t border-[var(--border)] text-[11px] font-mono text-gray-500">
+                                                Razorpay Payment ID: {order.razorpayPaymentId}
+                                            </p>
+                                        )}
                                     </div>
                                 ))}
                             </div>

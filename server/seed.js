@@ -23,7 +23,7 @@ const seedDatabase = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/nextron_store');
         console.log('MongoDB connected for seeding...');
-
+ 
         await Product.deleteMany({});
         console.log('Cleared existing products');
 
